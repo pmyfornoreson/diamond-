@@ -1,7 +1,12 @@
 package com.diamond.feature.pill
 
 import android.app.Service
+import android.content.Context
 import android.content.Intent
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.telephony.PhoneStateListener
+import android.telephony.TelephonyManager
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
@@ -42,6 +47,28 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     private lateinit var windowManager: WindowManager
     private var composeView: ComposeView? = null
 
+    private val mediaSessionManager by lazy { getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager }
+    private val telephonyManager by lazy { getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager }
+    private val mediaComponentName by lazy { android.content.ComponentName(this, "com.diamond.feature.notifications.DiamondNotificationListener") }
+
+    @Volatile
+    private var currentMediaController: MediaController? = null
+    @Volatile
+    private var mediaActive = false
+    @Volatile
+    private var mediaTitle = ""
+    @Volatile
+    private var mediaArtist = ""
+    @Volatile
+    private var mediaPlaying = false
+
+    @Volatile
+    private var callActive = false
+    @Volatile
+    private var callCaller = ""
+    @Volatile
+    private var callStatus = ""
+
     private val _state = MutableStateFlow<PillState>(PillStateHolder.state.value)
     val state: StateFlow<PillState> = _state
 
@@ -60,9 +87,11 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         serviceScope.launch {
             PillStateHolder.state.collect { _state.value = it }
         }
+        registerTelephonyListener()
         serviceScope.launch {
             val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
             while (true) {
+                refreshMedia()
                 val now = System.currentTimeMillis()
                 val current = PillStateHolder.current()
                 when {
@@ -73,14 +102,28 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                     current is PillState.Expanded && now - PillStateHolder.lastExpandedTime > 3000L -> {
                         PillStateHolder.update(PillState.Clock(fmt.format(Date())))
                     }
+                    current is PillState.Media -> {
+                        if (mediaActive) {
+                            PillStateHolder.update(PillState.Media(mediaTitle, mediaArtist, mediaPlaying))
+                        } else {
+                            PillStateHolder.update(PillState.Clock(fmt.format(Date())))
+                        }
+                    }
+                    current is PillState.Call -> {
+                        if (callActive) {
+                            PillStateHolder.update(PillState.Call(callCaller, callStatus))
+                        } else {
+                            PillStateHolder.update(PillState.Clock(fmt.format(Date())))
+                        }
+                    }
                     current is PillState.Clock -> {
                         PillStateHolder.update(PillState.Clock(fmt.format(Date())))
                     }
-                    else -> { /* keep other states */ }
                 }
                 delay(1000)
             }
         }
+
     }
 
     private fun startForegroundNotification() {
@@ -117,12 +160,94 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             setViewTreeSavedStateRegistryOwner(this@PillOverlayService)
             setContent {
                 DiamondTheme {
-                    PillRoot(state = state, onStateChange = { PillStateHolder.update(it) })
+                    PillRoot(
+                        state = state,
+                        onTap = { handlePillTap() },
+                        onMediaToggle = { toggleMedia() },
+                        onMediaNext = { skipNext() },
+                        onMediaPrev = { skipPrev() },
+                        onOpenPhone = { openPhone() }
+                    )
                 }
             }
         }
         composeView = view
         windowManager.addView(view, params)
+    }
+
+    private fun registerTelephonyListener() {
+        val listener = object : PhoneStateListener() {
+            override fun onCallStateChanged(state: Int, incomingNumber: String?) {
+                when (state) {
+                    TelephonyManager.CALL_STATE_RINGING -> {
+                        callActive = true
+                        callCaller = incomingNumber ?: "Unknown"
+                        callStatus = "Incoming"
+                    }
+                    TelephonyManager.CALL_STATE_OFFHOOK -> {
+                        callActive = true
+                        if (callCaller.isBlank()) callCaller = "Unknown"
+                        callStatus = "Active"
+                    }
+                    TelephonyManager.CALL_STATE_IDLE -> {
+                        callActive = false
+                        callCaller = ""
+                        callStatus = ""
+                    }
+                }
+            }
+        }
+        try { telephonyManager.listen(listener, PhoneStateListener.LISTEN_CALL_STATE) } catch (_: SecurityException) {}
+    }
+
+    private fun refreshMedia() {
+        val sessions = try { mediaSessionManager.getActiveSessions(mediaComponentName) } catch (_: SecurityException) { emptyList() }
+        val controller = sessions.firstOrNull()
+        currentMediaController = controller
+        if (controller != null) {
+            mediaActive = true
+            val md = controller.metadata
+            mediaTitle = md?.getString(android.media.MediaMetadata.METADATA_KEY_TITLE) ?: "Unknown"
+            mediaArtist = md?.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST) ?: ""
+            val ps = controller.playbackState
+            mediaPlaying = ps?.state == android.media.session.PlaybackState.STATE_PLAYING
+        } else {
+            mediaActive = false
+            mediaTitle = ""
+            mediaArtist = ""
+            mediaPlaying = false
+            currentMediaController = null
+        }
+    }
+
+    private fun handlePillTap() {
+        val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+        val now = System.currentTimeMillis()
+        val cur = PillStateHolder.current()
+        when (cur) {
+            is PillState.Expanded, is PillState.Media, is PillState.Call -> {
+                PillStateHolder.update(PillState.Clock(fmt.format(Date())))
+            }
+            else -> {
+                if (callActive) PillStateHolder.update(PillState.Call(callCaller.ifBlank { "Unknown" }, callStatus.ifBlank { "Incoming" }))
+                else if (mediaActive) PillStateHolder.update(PillState.Media(mediaTitle, mediaArtist, mediaPlaying))
+                else PillStateHolder.update(PillState.Expanded)
+            }
+        }
+    }
+
+    private fun toggleMedia() {
+        val c = currentMediaController ?: return
+        val ps = c.playbackState
+        if (ps?.state == android.media.session.PlaybackState.STATE_PLAYING) c.transportControls.pause()
+        else c.transportControls.play()
+    }
+
+    private fun skipNext() { currentMediaController?.transportControls?.skipToNext() }
+    private fun skipPrev() { currentMediaController?.transportControls?.skipToPrevious() }
+
+    private fun openPhone() {
+        try { startActivity(Intent(Intent.ACTION_DIAL)) } catch (_: Exception) {}
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY

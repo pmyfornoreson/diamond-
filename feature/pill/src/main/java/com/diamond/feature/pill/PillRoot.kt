@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,7 +34,14 @@ import com.diamond.core.ui.PillState
 import kotlinx.coroutines.flow.StateFlow
 
 @Composable
-fun PillRoot(state: StateFlow<PillState>, onStateChange: (PillState) -> Unit) {
+fun PillRoot(
+    state: StateFlow<PillState>,
+    onTap: () -> Unit,
+    onMediaToggle: () -> Unit = {},
+    onMediaNext: () -> Unit = {},
+    onMediaPrev: () -> Unit = {},
+    onOpenPhone: () -> Unit = {}
+) {
     val s by state.collectAsState()
     AnimatedContent(
         targetState = s,
@@ -48,7 +56,7 @@ fun PillRoot(state: StateFlow<PillState>, onStateChange: (PillState) -> Unit) {
                 .shadow(6.dp, RoundedCornerShape(50))
                 .clip(RoundedCornerShape(50))
                 .background(Color(0xFF1C1C1E))
-                .clickable { onStateChange(PillState.Expanded) }
+                .clickable { onTap() }
                 .padding(horizontal = 16.dp, vertical = 9.dp)
         ) {
             when (st) {
@@ -93,6 +101,31 @@ fun PillRoot(state: StateFlow<PillState>, onStateChange: (PillState) -> Unit) {
                         ) {
                             Text("+${st.count - 1}", color = Color.White, fontSize = 10.sp)
                         }
+                    }
+                }
+                is PillState.Media -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(st.title.ifBlank { "No media" }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (st.artist.isNotBlank()) Text(st.artist, color = Color(0xFFB388FF), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Text("⏮", color = Color.White, fontSize = 16.sp, modifier = Modifier.clickable { onMediaPrev() }.padding(4.dp))
+                    Text(if (st.playing) "⏸" else "▶", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onMediaToggle() }.padding(4.dp))
+                    Text("⏭", color = Color.White, fontSize = 16.sp, modifier = Modifier.clickable { onMediaNext() }.padding(4.dp))
+                }
+                is PillState.Call -> Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("📞", fontSize = 14.sp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(st.caller.ifBlank { "Unknown" }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(st.status, color = Color(0xFFEF5350), fontSize = 11.sp)
+                    }
+                    Box(Modifier.clip(RoundedCornerShape(50)).background(Color(0xFF7C4DFF)).clickable { onOpenPhone() }.padding(horizontal = 10.dp, vertical = 4.dp)) {
+                        Text("Open", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
                 PillState.Expanded -> Text("Diamond ✨", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
