@@ -31,7 +31,9 @@ fun DiamondTheme(darkTheme: Boolean = isSystemInDarkTheme(), dynamicColor: Boole
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
-            val window = (view.context as Activity).window
+            val ctx = view.context
+            val activity = ctx as? Activity ?: (ctx as? android.content.ContextWrapper)?.baseContext as? Activity
+            val window = activity?.window ?: return@SideEffect
             window.statusBarColor = colorScheme.background.toArgb()
             WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
         }
