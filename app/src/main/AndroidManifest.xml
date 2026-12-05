@@ -41,7 +41,9 @@
         <service
             android:name="com.diamond.feature.pill.PillOverlayService"
             android:foregroundServiceType="specialUse"
-            android:exported="false" />
+            android:exported="false">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="dynamic-island-overlay" />
+        </service>
         <service
             android:name="com.diamond.feature.notifications.DiamondNotificationListener"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"

@@ -81,7 +81,9 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         startForegroundNotification()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        showPill()
+        try {
+            if (android.provider.Settings.canDrawOverlays(this)) showPill()
+        } catch (_: Exception) { /* overlay not permitted yet; pill will be shown later */ }
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         serviceScope.launch {
@@ -172,7 +174,7 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             }
         }
         composeView = view
-        windowManager.addView(view, params)
+        try { windowManager.addView(view, params) } catch (_: Exception) { composeView = null }
     }
 
     private fun registerTelephonyListener() {
