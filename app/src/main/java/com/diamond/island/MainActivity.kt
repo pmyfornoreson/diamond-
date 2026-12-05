@@ -38,9 +38,6 @@ import dagger.hilt.android.AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
-            startService(Intent(this, PillOverlayService::class.java))
-        }
         setContent {
             DiamondTheme {
                 Surface(modifier = Modifier.fillMaxSize()) {
@@ -50,6 +47,10 @@ class MainActivity : ComponentActivity() {
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
             startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        } else {
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                try { startService(Intent(this@MainActivity, PillOverlayService::class.java)) } catch (_: Exception) {}
+            }, 300)
         }
     }
 
