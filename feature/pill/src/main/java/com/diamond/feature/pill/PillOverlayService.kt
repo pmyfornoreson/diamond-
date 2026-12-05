@@ -79,7 +79,7 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         super.onCreate()
         savedStateController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
-        startForegroundNotification()
+        try { startForegroundNotification() } catch (_: Exception) {}
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
