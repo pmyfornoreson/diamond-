@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Diamond</string>
+    <string name="pill_charging">Charging</string>
+    <string name="perm_overlay_title">Allow overlay</string>
+</resources>
