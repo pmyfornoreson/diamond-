@@ -57,6 +57,7 @@ fun DiamondNavHost() {
     val nav = rememberNavController()
     NavHost(navController = nav, startDestination = "home") {
         composable("home") { HomeScreen(nav) }
+        composable("onboarding") { OnboardingScreen() }
         composable("lock") { LockScreen() }
         composable("control") { ControlPanel() }
         composable("owl") { OwlMascot() }

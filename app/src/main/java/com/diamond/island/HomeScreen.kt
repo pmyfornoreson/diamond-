@@ -25,6 +25,8 @@ fun HomeScreen(nav: NavController) {
         Text("Dynamic Island — Home", fontSize = 14.sp, color = Color.Gray, modifier = Modifier.padding(bottom = 24.dp))
         Text("The pill overlay is running. It shows the current time and notifications at the top of your screen.", modifier = Modifier.padding(bottom = 16.dp))
         Button(onClick = { nav.navigate("settings") }) { Text("Open Settings") }
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = { nav.navigate("onboarding") }) { Text("Setup permissions") }
         Spacer(Modifier.height(16.dp))
         Text("Quick Actions", fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
