@@ -14,10 +14,16 @@ object PillStateHolder {
     @Volatile
     var notificationCount = 0
 
+    @Volatile
+    var lastExpandedTime = 0L
+
     fun update(s: PillState) {
         if (s is PillState.Notification) {
             lastNotificationTime = System.currentTimeMillis()
             notificationCount = s.count
+        }
+        if (s is PillState.Expanded) {
+            lastExpandedTime = System.currentTimeMillis()
         }
         _state.value = s
     }

@@ -70,10 +70,13 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                         PillStateHolder.notificationCount = 0
                         PillStateHolder.update(PillState.Clock(fmt.format(Date())))
                     }
+                    current is PillState.Expanded && now - PillStateHolder.lastExpandedTime > 3000L -> {
+                        PillStateHolder.update(PillState.Clock(fmt.format(Date())))
+                    }
                     current is PillState.Clock -> {
                         PillStateHolder.update(PillState.Clock(fmt.format(Date())))
                     }
-                    else -> { /* keep Expanded / other states */ }
+                    else -> { /* keep other states */ }
                 }
                 delay(1000)
             }
@@ -114,7 +117,7 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
             setViewTreeSavedStateRegistryOwner(this@PillOverlayService)
             setContent {
                 DiamondTheme {
-                    PillRoot(state = state, onStateChange = { _state.value = it })
+                    PillRoot(state = state, onStateChange = { PillStateHolder.update(it) })
                 }
             }
         }

@@ -56,6 +56,14 @@ fun SettingsScreen(vm: SettingsViewModel = androidx.hilt.navigation.compose.hilt
             StatusRow("Overlay permission", overlayGranted) { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))) }
             StatusRow("Notification access", listenerEnabled) { ctx.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }
             SettingRow("Usage stats") { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+            val batteryIgnored = (ctx.getSystemService(android.os.PowerManager::class.java)).isIgnoringBatteryOptimizations(ctx.packageName)
+            StatusRow("Battery optimization", batteryIgnored) {
+                try {
+                    ctx.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${ctx.packageName}")))
+                } catch (e: Exception) {
+                    ctx.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                }
+            }
         }
         Section("Profile") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
