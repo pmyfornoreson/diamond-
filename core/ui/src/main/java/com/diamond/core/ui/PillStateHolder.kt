@@ -8,6 +8,7 @@ object PillStateHolder {
     private val _state = MutableStateFlow<PillState>(PillState.Clock(""))
     val state: StateFlow<PillState> = _state.asStateFlow()
 
+    @Volatile
     private var lastAppSwitchTime = 0L
 
     fun update(s: PillState) {

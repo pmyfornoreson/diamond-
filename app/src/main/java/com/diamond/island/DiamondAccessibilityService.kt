@@ -14,7 +14,8 @@ class DiamondAccessibilityService : AccessibilityService() {
 
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
-                val packageName = event.packageName?.toString() ?: return
+                val packageName = event.packageName?.toString()
+                if (packageName.isNullOrBlank()) return
                 if (packageName == this.packageName) return // skip our own app
 
                 val appName = getAppName(packageName)
