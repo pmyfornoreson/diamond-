@@ -17,6 +17,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.diamond.core.ui.PillState
+import com.diamond.core.ui.PillStateHolder
 import com.diamond.core.ui.theme.DiamondTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +42,7 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     private lateinit var windowManager: WindowManager
     private var composeView: ComposeView? = null
 
-    private val _state = MutableStateFlow<PillState>(PillState.Idle)
+    private val _state = MutableStateFlow<PillState>(PillStateHolder.state.value)
     val state: StateFlow<PillState> = _state
 
     override val lifecycle: Lifecycle get() = lifecycleRegistry
@@ -57,9 +58,14 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         serviceScope.launch {
+            PillStateHolder.state.collect { _state.value = it }
+        }
+        serviceScope.launch {
             val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
             while (true) {
-                _state.value = PillState.Clock(fmt.format(Date()))
+                if (PillStateHolder.shouldShowClock()) {
+                    PillStateHolder.update(PillState.Clock(fmt.format(Date())))
+                }
                 delay(1000)
             }
         }
