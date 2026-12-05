@@ -63,7 +63,18 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         serviceScope.launch {
             val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
             while (true) {
-                PillStateHolder.update(PillState.Clock(fmt.format(Date())))
+                val now = System.currentTimeMillis()
+                val current = PillStateHolder.current()
+                when {
+                    current is PillState.Notification && now - PillStateHolder.lastNotificationTime > 5000L -> {
+                        PillStateHolder.notificationCount = 0
+                        PillStateHolder.update(PillState.Clock(fmt.format(Date())))
+                    }
+                    current is PillState.Clock -> {
+                        PillStateHolder.update(PillState.Clock(fmt.format(Date())))
+                    }
+                    else -> { /* keep Expanded / other states */ }
+                }
                 delay(1000)
             }
         }
