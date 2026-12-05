@@ -63,9 +63,7 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         serviceScope.launch {
             val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
             while (true) {
-                if (PillStateHolder.shouldShowClock()) {
-                    PillStateHolder.update(PillState.Clock(fmt.format(Date())))
-                }
+                PillStateHolder.update(PillState.Clock(fmt.format(Date())))
                 delay(1000)
             }
         }

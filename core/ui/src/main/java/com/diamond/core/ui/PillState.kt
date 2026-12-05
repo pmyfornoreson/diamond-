@@ -4,7 +4,6 @@ import androidx.compose.runtime.Immutable
 
 sealed interface PillState {
     data class Clock(val time: String) : PillState
-    data class AppSwitch(val appName: String, val packageName: String) : PillState
     data object Idle : PillState
     data class Charging(val percent: Int, val fast: Boolean) : PillState
     data class Music(val title: String, val artist: String, val playing: Boolean, val progress: Float) : PillState
