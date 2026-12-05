@@ -81,16 +81,19 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         startForegroundNotification()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
-        try {
-            if (android.provider.Settings.canDrawOverlays(this)) showPill()
-        } catch (_: Exception) { /* overlay not permitted yet; pill will be shown later */ }
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-        serviceScope.launch {
+        serviceScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             PillStateHolder.state.collect { _state.value = it }
         }
-        registerTelephonyListener()
-        serviceScope.launch {
+        // Defer pill view creation to avoid blocking the main thread during service startup.
+        android.os.Handler(android.os.Looper.getMainLooper()).post {
+            try {
+                if (android.provider.Settings.canDrawOverlays(this@PillOverlayService)) showPill()
+            } catch (_: Exception) { }
+        }
+        serviceScope.launch(kotlinx.coroutines.Dispatchers.IO) { registerTelephonyListener() }
+        serviceScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
             while (true) {
                 refreshMedia()
@@ -199,11 +202,11 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
                 }
             }
         }
-        try { telephonyManager.listen(listener, PhoneStateListener.LISTEN_CALL_STATE) } catch (_: SecurityException) {}
+        try { telephonyManager.listen(listener, PhoneStateListener.LISTEN_CALL_STATE) } catch (_: Exception) {}
     }
 
     private fun refreshMedia() {
-        val sessions = try { mediaSessionManager.getActiveSessions(mediaComponentName) } catch (_: SecurityException) { emptyList() }
+        val sessions = try { mediaSessionManager.getActiveSessions(mediaComponentName) } catch (_: Exception) { emptyList() }
         val controller = sessions.firstOrNull()
         currentMediaController = controller
         if (controller != null) {
