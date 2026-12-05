@@ -50,6 +50,7 @@ fun PillRoot(state: StateFlow<PillState>, onStateChange: (PillState) -> Unit) {
                 .padding(horizontal = 14.dp, vertical = 8.dp)
         ) {
             when (st) {
+                is PillState.Clock -> Text(st.time, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 is PillState.Idle -> Text("•", color = Color.White, fontSize = 14.sp)
                 is PillState.Charging -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(if (st.fast) "⚡" else "🔋", fontSize = 14.sp)

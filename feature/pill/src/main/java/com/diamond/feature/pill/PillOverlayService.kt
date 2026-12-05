@@ -18,8 +18,17 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.diamond.core.ui.PillState
 import com.diamond.core.ui.theme.DiamondTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 import dagger.hilt.android.AndroidEntryPoint
 
@@ -28,6 +37,7 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
 
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val savedStateController = SavedStateRegistryController.create(this)
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private lateinit var windowManager: WindowManager
     private var composeView: ComposeView? = null
 
@@ -46,6 +56,13 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
         showPill()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        serviceScope.launch {
+            val fmt = SimpleDateFormat("HH:mm", Locale.getDefault())
+            while (true) {
+                _state.value = PillState.Clock(fmt.format(Date()))
+                delay(1000)
+            }
+        }
     }
 
     private fun startForegroundNotification() {
@@ -93,6 +110,7 @@ class PillOverlayService : Service(), LifecycleOwner, SavedStateRegistryOwner {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
     override fun onDestroy() {
+        serviceScope.cancel()
         composeView?.let { windowManager.removeView(it) }
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         super.onDestroy()
