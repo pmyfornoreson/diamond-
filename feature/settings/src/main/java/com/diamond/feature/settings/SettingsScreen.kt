@@ -51,8 +51,10 @@ fun SettingsScreen(vm: SettingsViewModel = androidx.hilt.navigation.compose.hilt
         Text("Settings", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
         Spacer(Modifier.height(12.dp))
         Section("Permissions") {
-            SettingRow("Overlay permission") { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))) }
-            SettingRow("Notification access") { ctx.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }
+            val overlayGranted = android.provider.Settings.canDrawOverlays(ctx)
+            val listenerEnabled = isNotificationListenerEnabled(ctx)
+            StatusRow("Overlay permission", overlayGranted) { ctx.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))) }
+            StatusRow("Notification access", listenerEnabled) { ctx.startActivity(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS")) }
             SettingRow("Usage stats") { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
         }
         Section("Profile") {
@@ -75,7 +77,19 @@ fun SettingsScreen(vm: SettingsViewModel = androidx.hilt.navigation.compose.hilt
             SettingRow("Import settings") { /* placeholder */ }
         }
         Section("Onboarding") {
-            SettingRow("Test my pill") { /* placeholder */ }
+            SettingRow("Test my pill") {
+                val nm = ctx.getSystemService(android.app.NotificationManager::class.java)
+                val n = androidx.core.app.NotificationCompat.Builder(ctx, "diamond_test")
+                    .setContentTitle("Diamond test")
+                    .setContentText("If the pill shows this, notifications are wired.")
+                    .setSmallIcon(android.R.drawable.stat_notify_chat)
+                    .setAutoCancel(true)
+                    .build()
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    nm.createNotificationChannel(android.app.NotificationChannel("diamond_test", "Diamond test", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+                }
+                nm.notify(42, n)
+            }
         }
     }
 }
@@ -87,6 +101,20 @@ private fun Section(title: String, content: @Composable () -> Unit) {
         Spacer(Modifier.height(6.dp))
         content()
     }
+}
+
+@Composable
+private fun StatusRow(label: String, enabled: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = 0.06f)).clickable { onClick() }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(if (enabled) "ON" else "OFF", color = if (enabled) Color(0xFF66BB6A) else Color(0xFFEF5350), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+    Spacer(Modifier.height(4.dp))
+}
+
+private fun isNotificationListenerEnabled(ctx: android.content.Context): Boolean {
+    val flat = android.provider.Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners") ?: return false
+    return flat.split(":").any { it.startsWith(ctx.packageName) }
 }
 
 @Composable
